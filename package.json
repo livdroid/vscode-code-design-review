@@ -1,0 +1,79 @@
+{
+  "name": "solid-codex",
+  "displayName": "SOLID avec Codex",
+  "description": "Analysez SOLID, DRY, KISS, l’encapsulation, la cohésion, le couplage et le risque CRAP du fichier actif et retrouvez les passages concernés dans l’éditeur.",
+  "version": "0.9.1",
+  "publisher": "solid-local",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "main": "./src/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "python3 scripts/package.py"
+  },
+  "contributes": {
+    "taskDefinitions": [
+      {
+        "type": "solid-flutter",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "solidCodex.results",
+          "name": "SOLID avec Codex",
+          "contextualTitle": "SOLID"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "solidCodex.analyze",
+        "title": "Analyser le fichier actif",
+        "category": "SOLID avec Codex",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "solidCodex.analyze",
+          "when": "view == solidCodex.results",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SOLID avec Codex",
+      "properties": {
+        "solidCodex.executable": {
+          "type": "string",
+          "default": "codex",
+          "scope": "machine",
+          "description": "Commande Codex dans le PATH ou chemin absolu de l’exécutable (codex.exe sous Windows)."
+        }
+      }
+    }
+  }
+}
