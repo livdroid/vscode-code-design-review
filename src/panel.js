@@ -25,7 +25,7 @@ function principleRow(id, result, doc, fixing) {
       <span>${lines}</span><code>${escape(excerpt)}</code>
     </button><p><strong>Problem</strong> ${escape(p.reason)}</p>
     <p><strong>Suggested fix</strong> ${escape(p.suggestion)}</p>
-    <button class="apply" data-index="${index}"${fixing ? ' disabled' : ''}>Apply with Codex</button>${chatButton(index)}</li>`
+    <button class="apply" data-index="${index}"${fixing ? ' disabled' : ''}>Apply suggested fix</button>${chatButton(index)}</li>`
   }).join('')
   return `<details data-id="${id}"><summary>
     <span class="icon ${result.status}" aria-label="${status}">${icon}</span>
@@ -52,12 +52,12 @@ function crapRow(result, doc, state) {
     const actions = severity === 'attention' || severity === 'issue'
       ? `<p><strong>Suggested fix</strong> ${escape(crapProposal(p))}</p>
         <div class="crap-actions">
-          <button class="apply" data-action="simplify" data-index="${index}"${state.controller ? ' disabled' : ''}>Simplify with Codex</button>
-          <button class="apply" data-action="tests" data-index="${index}"${state.controller ? ' disabled' : ''}>Add tests with Codex</button>
+          <button class="apply" data-action="simplify" data-index="${index}"${state.controller ? ' disabled' : ''}>Simplify function</button>
+          <button class="apply" data-action="tests" data-index="${index}"${state.controller ? ' disabled' : ''}>Add missing tests</button>
         </div>` : ''
     return `<li class="finding"><button class="passage" data-index="${index}">
       <span>${escape(p.name)}</span> · L${p.start}–${p.end}</button>
-      <p><strong class="${severity}">${risk}</strong>Cyclomatic complexity estimated by Codex · ${p.cc}</p>
+      <p><strong class="${severity}">${risk}</strong>Cyclomatic complexity estimate · ${p.cc}</p>
       ${p.detail ? '<p>' + escape(p.detail) + '</p>' : ''}${actions}${chatButton(index)}</li>`
   }).join('')
   const canTest = doc?.uri?.scheme === 'file' && doc.uri.path.toLowerCase().endsWith('.dart')
@@ -72,7 +72,7 @@ function crapRow(result, doc, state) {
 function renderPanel(doc, state) {
   const nonce = randomBytes(18).toString('base64')
   const body = state?.report
-    ? Object.keys(principles).map(id => principleRow(id, state.report[id], doc, Boolean(state.controller))).join('') + crapRow(state.report.crap, doc, state)
+    ? (state.report.engine ? '<p>' + escape(state.report.engine) + '</p>' : '') + Object.keys(principles).map(id => principleRow(id, state.report[id], doc, Boolean(state.controller))).join('') + crapRow(state.report.crap, doc, state)
     : (state?.message ? '<p role="status">' + escape(state.message) + '</p>' : '') +
       (state?.controller ? '' : '<button id="analyze">Review active file</button>')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">

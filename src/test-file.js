@@ -35,7 +35,7 @@ async function chooseTarget(vscode, doc, folder, coverageTest) {
   if (uri) return { uri, root }
 }
 
-async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal) {
+async function addTests(vscode, sourceDoc, passage, coverageTest, provider, signal) {
   const folder = vscode.workspace.getWorkspaceFolder(sourceDoc.uri)
   if (!folder || sourceDoc.uri.scheme !== 'file') throw new Error('Open the folder containing the file in VS Code.')
   const target = await chooseTarget(vscode, sourceDoc, folder, coverageTest)
@@ -66,7 +66,7 @@ async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal
   }
   const testContent = testDoc?.getText() ?? ''
   const version = testDoc?.version
-  const result = await generateTests(binary, {
+  const result = await generateTests(provider, {
     sourceFile: path.relative(root, sourceDoc.uri.fsPath), language: sourceDoc.languageId,
     source: sourceDoc.getText(), functionName: passage.name, start: passage.start, end: passage.end,
     uncoveredLines: passage.uncovered ?? null, coverageTest, packageName, testFramework,

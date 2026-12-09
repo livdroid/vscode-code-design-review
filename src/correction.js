@@ -27,7 +27,7 @@ function parseCorrection(raw) {
       !Array.isArray(result.lines) || result.lines.some(line => typeof line !== 'string' || /[\r\n]/.test(line)) ||
       typeof result.explanation !== 'string' ||
       (result.status !== 'replace' && (result.lines.length || !result.explanation.trim()))) {
-    throw new Error('Codex returned an invalid fix. Try again.')
+    throw new Error('The review provider returned an invalid fix. Try again.')
   }
   return result
 }

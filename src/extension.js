@@ -1,3 +1,4 @@
+const { configuredProvider, registerProviderPicker } = require('./provider')
 const vscode = require('vscode')
 const { createChats } = require('./chat')
 const { sessionCache } = require('./session')
@@ -17,6 +18,7 @@ function fingerprint(text) {
 
 function activate(context) {
   const { window, workspace, commands } = vscode
+  context.subscriptions.push(registerProviderPicker(vscode, 'solidCodex'))
   const openChat = createChats(vscode, context, 'solidCodex')
   const cache = sessionCache(context)
   function cacheWarning(error) {
@@ -108,13 +110,12 @@ function activate(context) {
     if (doc === activeDocument()) refresh()
   }
 
-  function withCodex(title, controller, task) {
-    const binary = workspace.getConfiguration('solidCodex').get('executable', 'codex')
+  function withProvider(title, controller, task, provider = configuredProvider(workspace.getConfiguration('solidCodex'))) {
     return window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true },
       async (_, token) => {
         const cancellation = token.onCancellationRequested(() => controller.abort())
         try {
-          return await task(binary)
+          return await task(provider)
         } finally {
           cancellation.dispose()
         }
@@ -170,8 +171,8 @@ function activate(context) {
       if (!view?.visible && doc === activeDocument()) await commands.executeCommand('solidCodex.results.focus')
       const folder = workspace.getWorkspaceFolder(doc.uri)
       const coverage = targetedCoverage || await readCoverage(doc.uri.scheme === 'file' && doc.uri.fsPath, folder?.uri.fsPath, doc.isDirty)
-      const report = await withCodex('Reviewing design principles · ' + path.posix.basename(doc.uri.path), controller,
-        binary => analyze(binary, language, source, lineCount, controller.signal, coverage))
+      const report = await withProvider('Reviewing design principles · ' + path.posix.basename(doc.uri.path), controller,
+        provider => analyze(provider, language, source, lineCount, controller.signal, coverage))
       if (states.get(doc) === state && version === doc.version && !controller.signal.aborted) {
         const entry = { language, digest: fingerprint(source), report }
         sessionReports.set(doc.uri.toString(), entry)
@@ -231,13 +232,14 @@ function activate(context) {
   async function applyCorrection(editor, state, id, passage, action) {
     const doc = editor.document
     const source = doc.getText()
+    const selected = configuredProvider(workspace.getConfiguration('solidCodex'))
     const controller = new AbortController()
     state.controller = controller
     const principle = id === 'crap' ? 'CRAP · ' + passage.name : principles[id]
     const title = (action === 'tests' ? 'Tests ' : 'Correction ') + principle + ' · ' + path.posix.basename(doc.uri.path) + ' · L' + passage.start
     try {
       if (action === 'tests') {
-        await withCodex(title, controller, binary => addTests(vscode, doc, passage, state.report.crap.test, binary, controller.signal))
+        await withProvider(title, controller, provider => addTests(vscode, doc, passage, state.report.crap.test, provider, controller.signal), selected)
         return
       }
       const change = action === 'simplify' ? {
@@ -246,12 +248,12 @@ function activate(context) {
           ' Simplify only this function, preserving its signature, side effects and edge cases. ' +
           'If the change requires another range, return broader.'
       } : passage
-      const result = await withCodex(title, controller, binary =>
-        correct(binary, doc.languageId, source, principle, change, controller.signal))
+      const result = await withProvider(title, controller, provider =>
+        correct(provider, doc.languageId, source, principle, change, controller.signal), selected)
       if (controller.signal.aborted || states.get(doc) !== state || doc.version !== state.version || doc.isClosed) return
       if (result.status === 'broader') {
-        await withCodex('Preparing refactoring · ' + principle, controller, binary =>
-          refactorWorkspace(vscode, binary, doc, { principle, passage: change, explanation: result.explanation }, controller.signal))
+        await withProvider('Preparing refactoring · ' + principle, controller, provider =>
+          refactorWorkspace(vscode, provider, doc, { principle, passage: change, explanation: result.explanation }, controller.signal), selected)
         return
       }
       if (result.status === 'unavailable') {
@@ -270,7 +272,7 @@ function activate(context) {
       const range = new vscode.Range(start, end)
       const replacement = result.lines.join(doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n')
       if (doc.getText(range) === replacement) {
-        window.showInformationMessage('Codex returned the same code for this passage.')
+        window.showInformationMessage('The review provider returned the same code for this passage.')
         return
       }
       const applied = await editor.edit(builder => builder.replace(range, replacement))

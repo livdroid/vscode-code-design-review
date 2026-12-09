@@ -72,7 +72,7 @@ async function confirmEdits(vscode, plan, snapshots, signal) {
   return true
 }
 
-async function refactorWorkspace(vscode, binary, doc, task, signal) {
+async function refactorWorkspace(vscode, provider, doc, task, signal) {
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri)
   if (!folder || doc.uri.scheme !== 'file' || folder.uri.scheme !== 'file') {
     throw new Error('Open the project folder in VS Code to prepare this refactoring. ' + task.explanation)
@@ -101,7 +101,7 @@ async function refactorWorkspace(vscode, binary, doc, task, signal) {
     "Select only exact catalog paths needed to understand or change the code. Follow imports, symbols and responsibilities. The active file is included automatically.",
     JSON.stringify({ ...requestInfo, source: doc.getText(), catalog: [...paths.keys()] })
   ].join('\n')
-  const selected = JSON.parse(await request(binary, selectionSchema, selectPrompt, signal))
+  const selected = JSON.parse(await request(provider, selectionSchema, selectPrompt, signal))
   if (!Array.isArray(selected?.paths) || selected.paths.some(name => !paths.has(name))) throw new Error('Path missing from the project file list.')
   const snapshots = new Map()
   for (const name of new Set([active, ...selected.paths])) {
@@ -120,7 +120,7 @@ async function refactorWorkspace(vscode, binary, doc, task, signal) {
     "In explanation summarize the responsibility change in English. If a complete fix is impossible, return empty files and explain the missing context.",
     JSON.stringify({ ...requestInfo, sources: [...snapshots].map(([path, file]) => ({ path, content: file.text })) })
   ].join('\n')
-  const plan = JSON.parse(await request(binary, planSchema, prompt, signal))
+  const plan = JSON.parse(await request(provider, planSchema, prompt, signal))
   signal.throwIfAborted()
   return confirmEdits(vscode, plan, snapshots, signal)
 }

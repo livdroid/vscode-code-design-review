@@ -2,7 +2,7 @@
   "name": "solid-codex",
   "displayName": "Code Design Review",
   "description": "Review the active file for design principles, contracts, lifecycle, testability, API clarity and CRAP change risk.",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "publisher": "solid-local",
   "engines": {
     "vscode": "^1.85.0"
@@ -53,6 +53,12 @@
         "title": "Review active file",
         "category": "Code Design Review",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "solidCodex.selectProvider",
+        "title": "Select review provider",
+        "category": "Code Design Review",
+        "icon": "$(settings-gear)"
       }
     ],
     "menus": {
@@ -61,6 +67,11 @@
           "command": "solidCodex.analyze",
           "when": "view == solidCodex.results",
           "group": "navigation"
+        },
+        {
+          "command": "solidCodex.selectProvider",
+          "when": "view == solidCodex.results",
+          "group": "navigation@20"
         }
       ]
     },
@@ -72,6 +83,22 @@
           "default": "codex",
           "scope": "machine",
           "description": "Codex command on PATH or the absolute path to the executable (codex.exe on Windows)."
+        },
+        "solidCodex.provider": {
+          "type": "string",
+          "enum": [
+            "codex",
+            "claude"
+          ],
+          "default": "codex",
+          "scope": "machine",
+          "description": "CLI used for reviews, fixes and new chats."
+        },
+        "solidCodex.claudeExecutable": {
+          "type": "string",
+          "default": "claude",
+          "scope": "machine",
+          "description": "Command name or absolute path to the Claude Code executable."
         }
       }
     }

@@ -10,8 +10,10 @@ test('reports a fallback that masks malformed preferences', { skip: !process.env
     '  catch { return {}; }',
     '}'
   ]
-  const report = await analyze(process.env.CODEX_EXECUTABLE || 'codex', 'javascript',
+  const provider = { id: 'codex', name: 'Codex', executable: process.env.CODEX_EXECUTABLE || 'codex', models: new Set() }
+  const report = await analyze(provider, 'javascript',
     source.join('\n'), source.length, AbortSignal.timeout(180000), {})
+  assert.match(report.engine, /^Codex · Model: /)
   assert.equal(report.contracts.status, 'issue')
   assert.ok(report.contracts.passages.some(p => p.start <= 4 && p.end >= 3))
 })
