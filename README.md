@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.png" alt="" width="80" height="80">
+</p>
+
 # Code Design Review
 
 Review the active file in VS Code with Codex or Claude Code. The extension checks 14 areas of software design, including SOLID, duplication, error handling, resource lifecycle and testability. With LCOV coverage, it also estimates each function’s CRAP change-risk score.
