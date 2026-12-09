@@ -4,7 +4,9 @@
   "description": "Review the active file for design principles, contracts, lifecycle, testability, API clarity and CRAP change risk.",
   "version": "0.11.0",
   "publisher": "livdroid",
+  "icon": "icon.png",
   "files": [
+    "icon.png",
     "src/**",
     "docs/screenshots/*.png",
     "examples/**"
