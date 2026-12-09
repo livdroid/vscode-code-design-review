@@ -19,10 +19,13 @@ assets = ET.SubElement(manifest, "Assets")
 for key, name in [("Microsoft.VisualStudio.Code.Manifest", "package.json"), ("Microsoft.VisualStudio.Services.Content.Details", "README.md")]:
     ET.SubElement(assets, "Asset", Type=key, Path="extension/" + name, Addressable="true")
 types = ET.Element("Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types")
-for ext, mime in [("json","application/json"), ("js","application/javascript"), ("md","text/markdown"), ("vsixmanifest","text/xml")]:
+for ext, mime in [("json","application/json"), ("js","application/javascript"), ("md","text/markdown"), ("vsixmanifest","text/xml"), ("png","image/png"), ("mjs","application/javascript")]:
     ET.SubElement(types, "Default", Extension=ext, ContentType=mime)
 with ZipFile(root / (p["name"] + "-" + p["version"] + ".vsix"), "w", ZIP_DEFLATED) as z:
     z.writestr("extension.vsixmanifest", ET.tostring(manifest, encoding="utf-8", xml_declaration=True))
     z.writestr("[Content_Types].xml", ET.tostring(types, encoding="utf-8", xml_declaration=True))
-    for file in [root/"package.json",root/"README.md",*sorted((root/"src").glob("*.js"))]:
+    files = [root / "package.json", root / "README.md"]
+    for directory, pattern in [("src", "*.js"), ("docs/screenshots", "*.png"), ("examples", "*.mjs")]:
+        files.extend(sorted((root / directory).glob(pattern)))
+    for file in files:
         z.write(file,"extension/"+file.relative_to(root).as_posix())

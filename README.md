@@ -10,6 +10,40 @@ Review the active file in VS Code with Codex or Claude Code. The extension check
 
 Expand a finding to jump to the code, ask a follow-up question or apply a suggested fix. If a fix needs changes in other files, you can review the file list before approving it. For Flutter, **Run tests with coverage and review again** updates the risk scores. Reports stay in memory until you quit VS Code.
 
+## Example review
+
+Open [preferences.mjs](examples/preferences.mjs) and run **Review active file**. The example contains two deliberate bugs and a font-size rule with a single test.
+
+**A corrupt preferences file silently loads the defaults.** The contract allows defaults when the file is missing, but the same `catch` also handles invalid JSON and permission errors. Selecting the finding highlights the handler. The suggested fix limits the fallback to `ENOENT`.
+
+![VS Code highlighting the catch block alongside the contract finding and its suggested fix](docs/screenshots/contract-finding.png)
+
+<details>
+<summary>A read operation changes the caller’s array</summary>
+
+`listThemes(themes)` calls `themes.sort()`. Opening a sorted list therefore changes the saved order for later callers. The review suggests sorting a copy.
+
+![VS Code highlighting listThemes alongside a finding about in-place sorting](docs/screenshots/side-effects.png)
+
+</details>
+
+<details>
+<summary>A font-size rule has several untested branches</summary>
+
+The [example test](examples/preferences.test.mjs) exercises only compact mode. With 5 of 10 instrumented lines covered, the review estimates a CRAP score of **10.5 (moderate risk)** for `fontSizeFor` and offers **Add missing tests**.
+
+![VS Code showing the highlighted font-size rule, its coverage, CRAP score and test action](docs/screenshots/change-risk.png)
+
+To reproduce the coverage report with Node.js 25, run these commands from the repository root, then review the file again.
+
+```sh
+cd examples
+mkdir -p coverage
+node --experimental-test-coverage --test --test-coverage-include='**/preferences.mjs' --test-reporter=lcov preferences.test.mjs > coverage/lcov.info
+```
+
+</details>
+
 ## Token usage
 
 Across three 100-line Python classes, an initial Codex review averaged **16,092 tokens**. That included 15,222 input tokens (12,544 cached) and 870 output tokens. Chats and fixes use additional requests. Usage varies by file and model.
