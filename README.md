@@ -2,7 +2,7 @@
 
 Review the active file in VS Code with Codex or Claude Code. The extension checks 14 areas of software design, including SOLID, duplication, error handling, resource lifecycle and testability. With LCOV coverage, it also estimates each function’s CRAP change-risk score.
 
-**[Download the VSIX · v0.11.0](https://github.com/livdroid/vscode-code-design-review/releases/download/v0.11.0/solid-codex-0.11.0.vsix)**
+**[Download the latest VSIX](https://github.com/livdroid/vscode-code-design-review/releases/latest/download/solid-codex.vsix)**
 
 ## Quick start
 
@@ -53,3 +53,5 @@ Across three 100-line Python classes, an initial Codex review averaged **16,092 
 ## Development
 
 To build the VSIX from source, run `npm run package` (Python 3 required). Press **F5** to launch the extension in a development window. Run `npm test` with Node.js 18+ to run its tests.
+
+Every push to the `release` branch runs the tests and publishes the same VSIX to GitHub Releases and the VS Code Marketplace. The package uses the major and minor version from `package.json` and the workflow run number as its patch version. Marketplace Trusted Publishing authorizes `release.yml` for this repository under the `livdroid` publisher.

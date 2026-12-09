@@ -2,56 +2,70 @@ name: Publish VSIX
 
 on:
   push:
-    tags: ['v*']
-    branches: [main]
-
-concurrency:
-  group: publish-vsix
-  cancel-in-progress: false
+    branches: [release]
 
 permissions:
   contents: read
 
 jobs:
-  release:
-    if: github.ref_type == 'tag' || startsWith(github.event.head_commit.message, 'Release v')
+  github-release:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      asset: ${{ steps.version.outputs.asset }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Select the release tag
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set the package version for this push
+        id: version
         run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            subject=$(git log -1 --format=%s)
-            tag=${subject#Release }
-          fi
-          [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          git checkout --detach "refs/tags/$tag"
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-      - name: Test and package the tagged version
+          series=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          version="$series.$GITHUB_RUN_NUMBER"
+          npm pkg set version="$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "asset=$(node -p "require('./package.json').name").vsix" >> "$GITHUB_OUTPUT"
+      - name: Test and package
+        env:
+          ASSET: ${{ steps.version.outputs.asset }}
         run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          test "$RELEASE_TAG" = "v$version"
           npm test
-          npm run package
-      - name: Publish the extension
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --githubBranch "$GITHUB_SHA" --out "$ASSET"
+          unzip -tq "$ASSET"
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ASSET: ${{ steps.version.outputs.asset }}
         run: |
-          set -euo pipefail
-          asset=$(node -p "const p = require('./package.json'); p.name + '-' + p.version + '.vsix'")
-          title=$(node -p "require('./package.json').displayName")
-          unzip -tq "$asset"
-          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$ASSET"; then
             exit 0
           fi
-          gh release create "$RELEASE_TAG" "$asset" --verify-tag \
-            --title "$title $RELEASE_TAG" \
-            --notes 'Download the VSIX asset below. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.'
+          title=$(node -p "require('./package.json').displayName")
+          gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "$title $TAG" \
+            --notes 'In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.'
+
+  marketplace:
+    needs: github-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish the released VSIX using Trusted Publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.github-release.outputs.tag }}
+          ASSET: ${{ needs.github-release.outputs.asset }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET"
+          npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$ASSET" --skip-duplicate

@@ -3,7 +3,12 @@
   "displayName": "Code Design Review",
   "description": "Review the active file for design principles, contracts, lifecycle, testability, API clarity and CRAP change risk.",
   "version": "0.11.0",
-  "publisher": "solid-local",
+  "publisher": "livdroid",
+  "files": [
+    "src/**",
+    "docs/screenshots/*.png",
+    "examples/**"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/livdroid/vscode-code-design-review.git"
