@@ -1,0 +1,36 @@
+name: Publish VSIX
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and package the tagged version
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version"
+          npm test
+          npm run package
+      - name: Publish the extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=$(node -p "const p = require('./package.json'); p.name + '-' + p.version + '.vsix'")
+          title=$(node -p "require('./package.json').displayName")
+          unzip -tq "$asset"
+          gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
+            --title "$title $GITHUB_REF_NAME" \
+            --notes 'Download the VSIX asset below. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.'

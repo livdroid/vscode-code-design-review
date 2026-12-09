@@ -2,10 +2,12 @@
 
 Review the active file in VS Code with Codex or Claude Code. The extension checks 14 areas of software design, including SOLID, duplication, error handling, resource lifecycle and testability. With LCOV coverage, it also estimates each function’s CRAP change-risk score.
 
+**[Download the VSIX · v0.11.0](https://github.com/livdroid/vscode-code-design-review/releases/download/v0.11.0/solid-codex-0.11.0.vsix)**
+
 ## Quick start
 
 1. Install VS Code 1.85+ and sign in to Codex CLI or Claude Code on the machine hosting your workspace.
-2. Clone this repository and run `npm run package` from its root (Python 3 required). In VS Code, run **Extensions: Install from VSIX…** and select the generated file.
+2. Download the VSIX above. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.
 3. Open a source file in a trusted workspace. In the **Code Design Review** view, choose **Select review provider**, then **Review active file**. The selected CLI receives the file contents, including unsaved edits.
 
 Expand a finding to jump to the code, ask a follow-up question or apply a suggested fix. If a fix needs changes in other files, you can review the file list before approving it. For Flutter, **Run tests with coverage and review again** updates the risk scores. Reports stay in memory until you quit VS Code.
@@ -50,4 +52,4 @@ Across three 100-line Python classes, an initial Codex review averaged **16,092 
 
 ## Development
 
-Press **F5** to launch the extension in a development window. Run `npm test` with Node.js 18+ to run its tests.
+To build the VSIX from source, run `npm run package` (Python 3 required). Press **F5** to launch the extension in a development window. Run `npm test` with Node.js 18+ to run its tests.
