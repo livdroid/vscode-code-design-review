@@ -5,9 +5,9 @@ const os = require('node:os')
 const path = require('node:path')
 const { parseLcov, assessCrap, readCoverage } = require('../src/crap')
 
-test('applique la formule par fonction et distingue couverture nulle, partielle, totale et absente', () => {
+test('computes function risk with zero, partial, complete and missing coverage', () => {
   const units = [1, 5, 9, 13].map(start => ({
-    name: 'fonction' + start, start, end: start + 2, decisions: Array(4).fill(start)
+    name: 'function' + start, start, end: start + 2, decisions: Array(4).fill(start)
   }))
   const coverage = { lines: new Map([[1, true], [2, false], [5, false], [9, true]]) }
   const result = assessCrap(units, 16, coverage)
@@ -17,22 +17,22 @@ test('applique la formule par fonction et distingue couverture nulle, partielle,
   assert.equal(assessCrap([units[2]], 16, coverage).status, 'ok')
 })
 
-test('évite de compter deux fois les fonctions imbriquées et écarte les décisions hors fonction', () => {
+test('avoids double-counting nested functions and rejects out-of-range decisions', () => {
   const unit = { name: 'outer', start: 2, end: 5, decisions: [3] }
   const result = assessCrap([unit, { ...unit, start: 3 }, { ...unit, decisions: [6] }], 8, { lines: new Map([[3, true]]) })
   assert.equal(result.status, 'unknown')
   assert.deepEqual(result.passages.map(p => p.score), [null, null])
-  assert.match(result.summary, /omises/)
+  assert.match(result.summary, /omitted/)
 })
 
-test('LCOV distingue les fichiers homonymes et fusionne les lignes répétées entre suites', () => {
+test('LCOV distinguishes equal filenames and merges duplicate line hits', () => {
   const root = path.resolve('project')
   const data = ['SF:lib/a.dart','DA:4,1','end_of_record','SF:other/a.dart','DA:5,1','end_of_record',
     'SF:' + path.join(root, 'lib/a.dart'),'DA:4,0','DA:6,0,checksum','end_of_record'].join('\r\n')
   assert.deepEqual([...parseLcov(data, path.join(root, 'lib/a.dart'), root).lines], [[4, true], [6, false]])
 })
 
-test('cherche le rapport du paquet et explique les mesures absentes, périmées ou sur un tampon modifié', async t => {
+test('finds package coverage and explains missing, stale or unsaved data', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'solid-crap-test-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   const pkg = path.join(root, 'packages', 'a')
@@ -41,10 +41,10 @@ test('cherche le rapport du paquet et explique les mesures absentes, périmées 
   await fs.mkdir(path.dirname(file), { recursive: true })
   await fs.mkdir(path.dirname(report))
   await fs.writeFile(file, 'int f() => 5;')
-  assert.match((await readCoverage(file, root, false)).message, /introuvable/)
+  assert.match((await readCoverage(file, root, false)).message, /Could not find/)
   await fs.writeFile(report, 'SF:lib/widget.dart\nDA:1,0\nend_of_record')
   assert.equal((await readCoverage(file, root, false)).lines.get(1), false)
-  assert.match((await readCoverage(file, root, true)).message, /Enregistrez/)
+  assert.match((await readCoverage(file, root, true)).message, /Save/)
   await fs.utimes(report, new Date(0), new Date(0))
-  assert.match((await readCoverage(file, root, false)).message, /précède/)
+  assert.match((await readCoverage(file, root, false)).message, /predates/)
 })

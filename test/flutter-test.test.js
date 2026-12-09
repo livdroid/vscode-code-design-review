@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { testTarget } = require('../src/flutter-test')
 
-test('résout le test dans le paquet imbriqué et demande un choix si le test miroir manque', async t => {
+test('resolves nested package tests and prompts when a matching test is missing', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'solid-button-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   const project = path.join(root, 'packages', 'demo')

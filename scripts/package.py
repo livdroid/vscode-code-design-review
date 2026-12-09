@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 p = json.loads((root / "package.json").read_text(encoding="utf-8"))
 manifest = ET.Element("PackageManifest", Version="2.0.0", xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011")
 meta = ET.SubElement(manifest, "Metadata")
-ET.SubElement(meta, "Identity", Language="fr-FR", Id=p["name"], Version=p["version"], Publisher=p["publisher"])
+ET.SubElement(meta, "Identity", Language="en-US", Id=p["name"], Version=p["version"], Publisher=p["publisher"])
 for key in ["DisplayName", "Description", "Categories"]:
     ET.SubElement(meta, key).text = {"DisplayName":p["displayName"], "Description":p["description"], "Categories":"Linters"}[key]
 props = ET.SubElement(meta, "Properties")

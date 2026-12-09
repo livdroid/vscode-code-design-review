@@ -26,10 +26,10 @@ function execute(binary, args, cwd, input, signal) {
     child.once('close', code => {
       clearTimeout(forceKill)
       signal.removeEventListener('abort', abort)
-      if (signal.aborted) return reject(new Error('Analyse annulée.'))
+      if (signal.aborted) return reject(new Error('Review canceled.'))
       if (code !== 0) {
         const detail = stderr.split(/\r?\n/).reverse().find(line => /error|failed|unauthorized|not logged in/i.test(line))
-        return reject(new Error('Codex a quitté avec le code ' + code + (detail ? ' — ' + detail.slice(0, 400) : '.')))
+        return reject(new Error('Codex exited with code ' + code + (detail ? ' — ' + detail.slice(0, 400) : '.')))
       }
       if (inputError) return reject(inputError)
       resolve()
@@ -51,7 +51,7 @@ async function request(binary, responseSchema, prompt, signal) {
     try {
       await execute(binary, args, dir, prompt, signal)
     } catch (error) {
-      if (error.code === 'ENOENT') throw new Error('CLI Codex introuvable. Vérifiez le réglage solidCodex.executable.')
+      if (error.code === 'ENOENT') throw new Error('Codex CLI was not found. Check the setting solidCodex.executable.')
       throw error
     }
     return await fs.readFile(resultFile, 'utf8')

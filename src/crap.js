@@ -16,8 +16,8 @@ function parseLcov(text, filename, project) {
 }
 
 async function readCoverage(filename, root, dirty) {
-  if (dirty) return { message: 'Enregistrez le fichier, régénérez la couverture, puis relancez l’analyse.' }
-  if (!root || !filename) return { message: 'Ouvrez le dossier du projet pour lire son rapport de couverture LCOV.' }
+  if (dirty) return { message: 'Save the file, regenerate coverage and run the review again.' }
+  if (!root || !filename) return { message: 'Open the project folder to read its LCOV coverage report.' }
   try {
     const source = await fs.stat(filename)
     let project = path.dirname(filename)
@@ -25,19 +25,19 @@ async function readCoverage(filename, root, dirty) {
       const report = path.join(project, 'coverage', 'lcov.info')
       try {
         const stat = await fs.stat(report)
-        if (stat.mtimeMs < source.mtimeMs) return { message: 'Le rapport LCOV précède le fichier. Régénérez la couverture puis relancez l’analyse.' }
+        if (stat.mtimeMs < source.mtimeMs) return { message: 'The LCOV report predates the file. Regenerate coverage and run the review again.' }
         const data = parseLcov(await fs.readFile(report, 'utf8'), filename, project)
         if (data.lines.size) return data
-        return { message: 'Le rapport LCOV ne contient aucune mesure pour ce fichier.' }
+        return { message: 'The LCOV report has no coverage data for this file.' }
       } catch (error) {
         if (error.code !== 'ENOENT') throw error
       }
       if (project === root) break
       project = path.dirname(project)
     }
-    return { message: 'Rapport coverage/lcov.info introuvable. Pour Flutter, lancez flutter test --coverage puis relancez l’analyse.' }
+    return { message: 'Could not find coverage/lcov.info. For Flutter, run flutter test --coverage and review again.' }
   } catch {
-    return { message: 'Impossible de lire la couverture LCOV du projet.' }
+    return { message: 'Could not read the LCOV coverage report.' }
   }
 }
 
@@ -66,7 +66,7 @@ function assessCrap(units, lineCount, coverage = {}) {
     p.score = null
     if (coverage.message || !coverage.lines) continue
     if (passages.some(q => q !== p && q.start <= p.end && q.end >= p.start)) {
-      p.detail = 'Plages de fonctions superposées. La couverture ne peut pas être attribuée séparément.'
+      p.detail = 'Function ranges overlap. Coverage cannot be attributed separately.'
       continue
     }
     p.uncovered = []
@@ -79,34 +79,34 @@ function assessCrap(units, lineCount, coverage = {}) {
       else p.uncovered.push(line)
     }
     if (!measured) {
-      p.detail = 'Aucune ligne instrumentée pour cette fonction.'
+      p.detail = 'No instrumented lines for this function.'
       continue
     }
     const fraction = covered / measured
     p.score = p.cc ** 2 * (1 - fraction) ** 3 + p.cc
-    p.detail = 'Couverture ' + (fraction * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) +
-      ' % (' + covered + '/' + measured + ' lignes instrumentées)'
+    p.detail = 'Coverage ' + (fraction * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) +
+      ' % (' + covered + '/' + measured + ' instrumented lines)'
   }
   passages.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.start - b.start)
   let status = crapSeverity(passages[0]?.score)
   if (status === 'ok' && (invalid || passages.some(p => p.score === null))) status = 'unknown'
-  const summary = [coverage.test ? 'Test exécuté · ' + coverage.test : '', passages.length ? coverage.message : 'Aucune fonction ou méthode évaluable.',
-    invalid ? 'Certaines fonctions ont été omises car leur localisation est incertaine.' : ''].filter(Boolean).join(' ')
+  const summary = [coverage.test ? 'Test run · ' + coverage.test : '', passages.length ? coverage.message : 'No functions or methods to assess.',
+    invalid ? 'Some functions were omitted because their line ranges were uncertain.' : ''].filter(Boolean).join(' ')
   return { status, summary, passages, test: coverage.test }
 }
 
 function simplifyProposal(passage) {
-  return passage.simplification || 'Examiner les décisions de ' + passage.name +
-    ' et simplifier les conditions redondantes en préservant les résultats.'
+  return passage.simplification || 'Review the decisions in ' + passage.name +
+    ' and simplify redundant conditions while preserving the results.'
 }
 
 function crapProposal(passage) {
   const suggestion = simplifyProposal(passage)
   if (passage.uncovered?.length) {
     const lines = passage.uncovered.slice(0, 5).join(', ') + (passage.uncovered.length > 5 ? '…' : '')
-    return suggestion + ' Ajouter des assertions sur les chemins qui atteignent les lignes ' + lines + '.'
+    return suggestion + ' Add assertions for paths that reach lines ' + lines + '.'
   }
-  return suggestion + ' Vérifier si les cas limites de cette fonction ont déjà une assertion.'
+  return suggestion + ' Check whether the edge cases of this function already have assertions.'
 }
 
 module.exports = { readCoverage, parseLcov, assessCrap, crapSeverity, crapProposal, simplifyProposal }

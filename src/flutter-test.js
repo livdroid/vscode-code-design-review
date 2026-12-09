@@ -28,7 +28,7 @@ async function testTarget(filename, root) {
     if (project === root) break
     project = path.dirname(project)
   }
-  throw Object.assign(new Error('Aucun pubspec.yaml trouvé dans le dossier ouvert.'), { code: 'NO_PUBSPEC' })
+  throw Object.assign(new Error('No pubspec.yaml found in the open folder.'), { code: 'NO_PUBSPEC' })
 }
 
 async function flutterCoverage(vscode, doc, folder, signal) {
@@ -38,11 +38,11 @@ async function flutterCoverage(vscode, doc, folder, signal) {
   if (!target) {
     const picked = await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.file(project),
       canSelectMany: false, canSelectFiles: true, canSelectFolders: false,
-      filters: { 'Tests Dart': ['dart'] }, openLabel: 'Choisir le test de ' + path.basename(doc.uri.fsPath) })
+      filters: { 'Dart tests': ['dart'] }, openLabel: 'Choose the test for ' + path.basename(doc.uri.fsPath) })
     if (!picked?.length) return
     target = picked[0].fsPath
     if (!target.startsWith(project + path.sep) || !target.endsWith('_test.dart')) {
-      throw new Error('Choisissez un fichier _test.dart de ce paquet.')
+      throw new Error('Choose a _test.dart file from this package.')
     }
   }
   signal.throwIfAborted()
@@ -57,18 +57,18 @@ async function flutterCoverage(vscode, doc, folder, signal) {
     }
     const args = ['test', '--coverage', '--coverage-path', report, path.relative(project, target)]
     const id = randomUUID()
-    const task = new vscode.Task({ type: 'solid-flutter', id }, folder, 'Couverture · ' + path.basename(target),
-      'SOLID', new vscode.ProcessExecution(executable, args, { cwd: project }))
+    const task = new vscode.Task({ type: 'solid-flutter', id }, folder, 'Coverage · ' + path.basename(target),
+      'Code Design Review', new vscode.ProcessExecution(executable, args, { cwd: project }))
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: false }
     await new Promise((resolve, reject) => {
       let execution
       const matches = event => event.execution.task.definition.id === id
       const processEnd = vscode.tasks.onDidEndTaskProcess(event => {
         if (!matches(event)) return
-        finish(event.exitCode === 0 ? undefined : new Error('Les tests ont échoué ou ont été interrompus. Consultez le terminal de la tâche.'))
+        finish(event.exitCode === 0 ? undefined : new Error('Tests failed or were interrupted. Check the task terminal.'))
       })
       const taskEnd = vscode.tasks.onDidEndTask(event => {
-        if (matches(event)) finish(new Error('La tâche Flutter s’est arrêtée. Consultez son terminal.'))
+        if (matches(event)) finish(new Error('The Flutter task stopped. Check its terminal.'))
       })
       function finish(error) {
         processEnd.dispose()
@@ -79,7 +79,7 @@ async function flutterCoverage(vscode, doc, folder, signal) {
       }
       function stop() { execution?.terminate() }
       signal.addEventListener('abort', stop, { once: true })
-      if (signal.aborted) return finish(new Error('Tests annulés.'))
+      if (signal.aborted) return finish(new Error('Tests canceled.'))
       vscode.tasks.executeTask(task).then(result => {
         execution = result
         if (signal.aborted) stop()
@@ -88,7 +88,7 @@ async function flutterCoverage(vscode, doc, folder, signal) {
     signal.throwIfAborted()
     const data = parseLcov(await fs.readFile(report, 'utf8'), doc.uri.fsPath, project)
     const name = path.relative(project, target)
-    data.message = data.lines.size ? undefined : 'Le test ' + name + ' ne fournit aucune mesure pour ce fichier.'
+    data.message = data.lines.size ? undefined : 'Test ' + name + ' has no coverage data for this file.'
     data.test = name
     return data
   } finally { await fs.rm(directory, { recursive: true, force: true }) }

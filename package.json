@@ -1,8 +1,8 @@
 {
   "name": "solid-codex",
-  "displayName": "SOLID avec Codex",
-  "description": "Analysez SOLID, DRY, KISS, l’encapsulation, la cohésion, le couplage et le risque CRAP du fichier actif et retrouvez les passages concernés dans l’éditeur.",
-  "version": "0.9.1",
+  "displayName": "Code Design Review",
+  "description": "Review the active file for design principles, contracts, lifecycle, testability, API clarity and CRAP change risk.",
+  "version": "0.10.0",
   "publisher": "solid-local",
   "engines": {
     "vscode": "^1.85.0"
@@ -42,16 +42,16 @@
         {
           "type": "webview",
           "id": "solidCodex.results",
-          "name": "SOLID avec Codex",
-          "contextualTitle": "SOLID"
+          "name": "Code Design Review",
+          "contextualTitle": "Code Design Review"
         }
       ]
     },
     "commands": [
       {
         "command": "solidCodex.analyze",
-        "title": "Analyser le fichier actif",
-        "category": "SOLID avec Codex",
+        "title": "Review active file",
+        "category": "Code Design Review",
         "icon": "$(refresh)"
       }
     ],
@@ -65,13 +65,13 @@
       ]
     },
     "configuration": {
-      "title": "SOLID avec Codex",
+      "title": "Code Design Review",
       "properties": {
         "solidCodex.executable": {
           "type": "string",
           "default": "codex",
           "scope": "machine",
-          "description": "Commande Codex dans le PATH ou chemin absolu de l’exécutable (codex.exe sous Windows)."
+          "description": "Codex command on PATH or the absolute path to the executable (codex.exe on Windows)."
         }
       }
     }

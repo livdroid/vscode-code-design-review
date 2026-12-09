@@ -4,7 +4,7 @@ const { sessionCache } = require('./session')
 const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const { renderPanel } = require('./panel')
-const { principles } = require('./analysis')
+const { principles, restoreReport } = require('./analysis')
 const { flutterCoverage } = require('./flutter-test')
 const { refactorWorkspace } = require('./refactor')
 const { addTests } = require('./test-file')
@@ -20,7 +20,7 @@ function activate(context) {
   const openChat = createChats(vscode, context, 'solidCodex')
   const cache = sessionCache(context)
   function cacheWarning(error) {
-    window.showWarningMessage('Mémoire de session indisponible. ' + error.message)
+    window.showWarningMessage('Session cache unavailable. ' + error.message)
   }
   const states = new Map()
   const sessionReports = new Map()
@@ -75,8 +75,8 @@ function activate(context) {
     }
     const matches = saved.language === doc.languageId && saved.digest === fingerprint(doc.getText())
     const restored = matches
-      ? { report: saved.report, token: randomUUID(), version: doc.version }
-      : { message: 'Le fichier a changé depuis sa dernière analyse. Relancez l’analyse.' }
+      ? { report: restoreReport(saved.report), token: randomUUID(), version: doc.version }
+      : { message: 'The file has changed since its last review. Run the review again.' }
     states.set(doc, restored)
     return restored
   }
@@ -104,7 +104,7 @@ function activate(context) {
     state.controller?.abort()
     clearHighlights(doc)
     if (closed) states.delete(doc)
-    else states.set(doc, { message: 'Fichier modifié. Relancez l’analyse.' })
+    else states.set(doc, { message: 'File changed. Run the review again.' })
     if (doc === activeDocument()) refresh()
   }
 
@@ -127,7 +127,7 @@ function activate(context) {
     if (!doc || doc.uri.scheme !== 'file' || !doc.uri.path.toLowerCase().endsWith('.dart') ||
         !state?.report || state.token !== token || state.controller || state.version !== doc.version) return
     const folder = workspace.getWorkspaceFolder(doc.uri)
-    if (!folder) return window.showInformationMessage('Ouvrez le dossier du paquet Flutter dans VS Code.')
+    if (!folder) return window.showInformationMessage('Open the Flutter package folder in VS Code.')
     if (doc.isDirty && !(await doc.save())) return
     if (doc.isClosed || doc.isDirty) return
     const current = states.get(doc)
@@ -143,7 +143,7 @@ function activate(context) {
       if (!coverage || controller.signal.aborted || doc.version !== version || doc.isClosed || states.get(doc) !== current) return
       await run(doc, coverage)
     } catch (error) {
-      if (!controller.signal.aborted) window.showErrorMessage('Couverture Flutter. ' + error.message)
+      if (!controller.signal.aborted) window.showErrorMessage('Flutter coverage. ' + error.message)
     } finally {
       if (states.get(doc) === current) {
         current.controller = undefined
@@ -154,8 +154,8 @@ function activate(context) {
   }
 
   async function run(doc = activeDocument(), targetedCoverage) {
-    if (!doc) return window.showInformationMessage('Ouvrez un fichier de code à analyser.')
-    if (!doc.getText().trim()) return window.showInformationMessage('Le fichier est vide.')
+    if (!doc) return window.showInformationMessage('Open a source file to review.')
+    if (!doc.getText().trim()) return window.showInformationMessage('The file is empty.')
     const version = doc.version
     const source = doc.getText()
     const lineCount = doc.lineCount
@@ -163,14 +163,14 @@ function activate(context) {
     states.get(doc)?.controller?.abort()
     clearHighlights(doc)
     const controller = new AbortController()
-    const state = { controller, version, openCrap: Boolean(targetedCoverage), token: randomUUID(), message: 'Analyse en cours…' }
+    const state = { controller, version, openCrap: Boolean(targetedCoverage), token: randomUUID(), message: 'Review in progress…' }
     states.set(doc, state)
     refresh()
     try {
       if (!view?.visible && doc === activeDocument()) await commands.executeCommand('solidCodex.results.focus')
       const folder = workspace.getWorkspaceFolder(doc.uri)
       const coverage = targetedCoverage || await readCoverage(doc.uri.scheme === 'file' && doc.uri.fsPath, folder?.uri.fsPath, doc.isDirty)
-      const report = await withCodex('Analyse des principes · ' + path.posix.basename(doc.uri.path), controller,
+      const report = await withCodex('Reviewing design principles · ' + path.posix.basename(doc.uri.path), controller,
         binary => analyze(binary, language, source, lineCount, controller.signal, coverage))
       if (states.get(doc) === state && version === doc.version && !controller.signal.aborted) {
         const entry = { language, digest: fingerprint(source), report }
@@ -181,7 +181,7 @@ function activate(context) {
       }
     } catch (error) {
       if (states.get(doc) === state) {
-        state.message = controller.signal.aborted ? 'Analyse annulée.' : 'Échec de l’analyse. ' + error.message
+        state.message = controller.signal.aborted ? 'Review canceled.' : 'Review failed. ' + error.message
       }
     } finally {
       if (states.get(doc) === state) {
@@ -250,16 +250,16 @@ function activate(context) {
         correct(binary, doc.languageId, source, principle, change, controller.signal))
       if (controller.signal.aborted || states.get(doc) !== state || doc.version !== state.version || doc.isClosed) return
       if (result.status === 'broader') {
-        await withCodex('Préparer le refactoring · ' + principle, controller, binary =>
+        await withCodex('Preparing refactoring · ' + principle, controller, binary =>
           refactorWorkspace(vscode, binary, doc, { principle, passage: change, explanation: result.explanation }, controller.signal))
         return
       }
       if (result.status === 'unavailable') {
-        window.showInformationMessage('Correction non appliquée. ' + result.explanation)
+        window.showInformationMessage('Fix not applied. ' + result.explanation)
         return
       }
       if (action === 'simplify' && !result.lines.some(line => line.trim())) {
-        throw new Error('La proposition supprimerait la fonction.')
+        throw new Error('The proposed change would delete the function.')
       }
       let start = doc.lineAt(passage.start - 1).range.start
       let end = doc.lineAt(passage.end - 1).range.end
@@ -270,14 +270,14 @@ function activate(context) {
       const range = new vscode.Range(start, end)
       const replacement = result.lines.join(doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n')
       if (doc.getText(range) === replacement) {
-        window.showInformationMessage('Codex a renvoyé le même code pour ce passage.')
+        window.showInformationMessage('Codex returned the same code for this passage.')
         return
       }
       const applied = await editor.edit(builder => builder.replace(range, replacement))
-      if (applied) window.showInformationMessage('Correction appliquée. Relancez l’analyse pour actualiser les résultats.')
-      else window.showWarningMessage('VS Code n’a pas appliqué la correction. Relancez l’analyse.')
+      if (applied) window.showInformationMessage('Fix applied. Run the review again to update the results.')
+      else window.showWarningMessage('VS Code did not apply the fix. Run the review again.')
     } catch (error) {
-      if (!controller.signal.aborted) window.showErrorMessage('Échec de la correction. ' + error.message)
+      if (!controller.signal.aborted) window.showErrorMessage('Fix failed. ' + error.message)
     } finally {
       if (states.get(doc) === state) {
         state.controller = undefined

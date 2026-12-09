@@ -2,15 +2,15 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { parseCorrection, correctionPrompt } = require('../src/correction')
 
-test('conserve les espaces, les lignes vides et une suppression volontaire', () => {
+test('preserves whitespace, empty lines and intentional deletion', () => {
   for (const lines of [['  return value', '', '  '], []]) {
     const response = { status: 'replace', lines, explanation: '' }
     assert.deepEqual(parseCorrection(JSON.stringify(response)), response)
   }
 })
 
-test('traite une correction hors du passage et refuse une réponse incohérente', () => {
-  const response = { status: 'unavailable', lines: [], explanation: 'Un import serait nécessaire.' }
+test('handles out-of-range fixes and rejects inconsistent responses', () => {
+  const response = { status: 'unavailable', lines: [], explanation: 'An import would be required.' }
   assert.deepEqual(parseCorrection(JSON.stringify(response)), response)
   for (const change of [{ lines: ['code'] }, { explanation: ' ' }, { status: 'unknown' },
     { status: 'replace', lines: ['a\nb'] }, { status: 'replace', lines: null }]) {
@@ -18,10 +18,10 @@ test('traite une correction hors du passage et refuse une réponse incohérente'
   }
 })
 
-test('transmet la cible choisie avec la proposition et le contexte non enregistré', () => {
-  const prompt = correctionPrompt('dart', 'avant\r\n  cible\r\naprès', 'KISS',
-    { start: 2, end: 2, reason: 'Branche redondante.', suggestion: 'Retourner le booléen.' })
+test('includes selected lines, the requested change and unsaved context', () => {
+  const prompt = correctionPrompt('dart', 'before\r\n  target\r\nafter', 'KISS',
+    { start: 2, end: 2, reason: 'Redundant branch.', suggestion: 'Return the boolean.' })
   assert.ok(prompt.includes('"startLine":2,"endLine":2'))
-  assert.ok(prompt.includes('Retourner le booléen.'))
-  assert.ok(prompt.endsWith('1 | avant\n2 |   cible\n3 | après'))
+  assert.ok(prompt.includes('Return the boolean.'))
+  assert.ok(prompt.endsWith('1 | before\n2 |   target\n3 | after'))
 })

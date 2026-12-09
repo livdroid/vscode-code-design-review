@@ -2,31 +2,31 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { principles, parseReport, promptFor } = require('../src/analysis')
 
-const clean = { status: 'ok', summary: 'Aucun écart visible.', findings: [] }
-const unknown = { status: 'unknown', summary: 'Le contrat du parent est absent.', findings: [] }
+const clean = { status: 'ok', summary: 'No issue found.', findings: [] }
+const unknown = { status: 'unknown', summary: 'The parent contract is missing.', findings: [] }
 const base = Object.fromEntries(Object.keys(principles).map(id => [id, clean]))
-const suggestion = 'Extraire le seuil dans une constante commune.'
+const suggestion = 'Extract a shared threshold constant.'
 function issue(ranges) {
-  return { status: 'issue', summary: 'Règle répétée.', findings: [{ reason: 'Même seuil de remise.', suggestion, ranges }] }
+  return { status: 'issue', summary: 'Duplicate rule.', findings: [{ reason: 'Same discount threshold.', suggestion, ranges }] }
 }
 function parse(changes) {
   return parseReport(JSON.stringify({ ...base, functions: [], ...changes }), 10)
 }
 
-test('restitue les dix évaluations et explique un résultat indéterminé', () => {
+test('returns all fourteen assessments and explains missing context', () => {
   const result = parse({ L: unknown })
-  assert.equal(Object.keys(result).length, 11)
+  assert.equal(Object.keys(result).length, 15)
   assert.deepEqual(result.L, { status: 'unknown', summary: unknown.summary, passages: [] })
   assert.equal(result.KISS.status, 'ok')
 })
 
-test('relie les deux occurrences DRY par le même motif et les trie dans l’ordre de navigation', () => {
+test('links duplicate rules and sorts their occurrences in navigation order', () => {
   const result = parse({ DRY: issue([{ start: 8, end: 9 }, { start: 2, end: 3 }]) })
   assert.deepEqual(result.DRY.passages.map(p => [p.start, p.end, p.reason, p.suggestion]),
-    [[2, 3, 'Même seuil de remise.', suggestion], [8, 9, 'Même seuil de remise.', suggestion]])
+    [[2, 3, 'Same discount threshold.', suggestion], [8, 9, 'Same discount threshold.', suggestion]])
 })
 
-test('refuse les statuts contradictoires et les passages inutilisables', () => {
+test('rejects contradictory statuses and unusable ranges', () => {
   const one = issue([{ start: 2, end: 3 }])
   for (const change of [{ S: undefined }, { D: null }, { I: { ...unknown, summary: ' ' } },
     { S: { ...one, status: 'ok' } }, { L: { ...clean, status: 'issue' } },
@@ -38,14 +38,25 @@ test('refuse les statuts contradictoires et les passages inutilisables', () => {
   assert.throws(() => parseReport('{', 10))
 })
 
-test('exige une proposition de correction pour chaque écart', () => {
+test('requires a suggested fix for every finding', () => {
   for (const empty of [undefined, '   ']) {
     const report = issue([{ start: 2, end: 2 }])
     report.findings[0].suggestion = empty
-    assert.throws(() => parse({ S: report }), /Correction proposée manquante/)
+    assert.throws(() => parse({ S: report }), /Missing suggested fix/)
   }
 })
 
-test('numérote le texte exact du tampon, y compris les lignes vides', () => {
+test('numbers the exact buffer text including blank lines', () => {
   assert.ok(promptFor('dart', 'a\r\n\r\nb\n').endsWith('1 | a\n2 | \n3 | b\n4 | '))
+})
+
+test('restores older session reviews without claiming the new axes were assessed', () => {
+  const { restoreReport } = require('../src/analysis')
+  const saved = { S: { status: 'ok', summary: 'Earlier result', passages: [] } }
+  const restored = restoreReport(saved)
+  assert.deepEqual(restored.S, saved.S)
+  for (const id of ['contracts', 'lifecycle', 'testability', 'apiClarity']) {
+    assert.equal(restored[id].status, 'unknown')
+    assert.match(restored[id].summary, /review again/)
+  }
 })

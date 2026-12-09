@@ -67,7 +67,7 @@ function sessionCache(context) {
     })
     await new Promise((resolve, reject) => {
       child.once('error', reject)
-      child.once('exit', () => reject(new Error('Mémoire de session indisponible.')))
+      child.once('exit', () => reject(new Error('Session cache unavailable.')))
       child.once('message', msg => msg === 'ready' ? resolve() : reject(new Error(String(msg))))
     })
     child.disconnect()
@@ -84,7 +84,7 @@ function sessionCache(context) {
         res.on('error', reject)
         res.on('end', () => {
           try {
-            if (res.statusCode !== 200) throw new Error('Lecture de la mémoire de session impossible.')
+            if (res.statusCode !== 200) throw new Error('Could not read the session cache.')
             resolve(JSON.parse(reply))
           } catch (error) { reject(error) }
         })

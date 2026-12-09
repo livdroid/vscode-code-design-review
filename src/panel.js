@@ -10,22 +10,22 @@ function escape(value) {
 }
 
 const statusLabels = {
-  ok: ['✓', 'Aucun écart détecté'],
-  issue: ['✕', 'Écart détecté'],
-  attention: ['△', 'À examiner'],
-  unknown: ['?', 'Non évaluable']
+  ok: ['✓', 'No issues found'],
+  issue: ['✕', 'Issue found'],
+  attention: ['△', 'Needs review'],
+  unknown: ['?', 'Insufficient evidence']
 }
 
 function principleRow(id, result, doc, fixing) {
   const [icon, status] = statusLabels[result.status]
   const passages = result.passages.map((p, index) => {
-    const lines = p.start === p.end ? 'Ligne ' + p.start : 'Lignes ' + p.start + '–' + p.end
+    const lines = p.start === p.end ? 'Line ' + p.start : 'Lines ' + p.start + '–' + p.end
     const excerpt = doc.lineAt(p.start - 1).text.trim().slice(0, 100)
     return `<li class="finding"><button class="passage" data-index="${index}">
       <span>${lines}</span><code>${escape(excerpt)}</code>
-    </button><p><strong>Problème</strong> ${escape(p.reason)}</p>
-    <p><strong>Correction possible</strong> ${escape(p.suggestion)}</p>
-    <button class="apply" data-index="${index}"${fixing ? ' disabled' : ''}>Appliquer avec Codex</button>${chatButton(index)}</li>`
+    </button><p><strong>Problem</strong> ${escape(p.reason)}</p>
+    <p><strong>Suggested fix</strong> ${escape(p.suggestion)}</p>
+    <button class="apply" data-index="${index}"${fixing ? ' disabled' : ''}>Apply with Codex</button>${chatButton(index)}</li>`
   }).join('')
   return `<details data-id="${id}"><summary>
     <span class="icon ${result.status}" aria-label="${status}">${icon}</span>
@@ -35,36 +35,36 @@ function principleRow(id, result, doc, fixing) {
     </details>`
 }
 
-const riskLabels = { ok: 'risque faible', attention: 'risque modéré', issue: 'risque élevé' }
+const riskLabels = { ok: 'low risk', attention: 'moderate risk', issue: 'high risk' }
 
 function crapRow(result, doc, state) {
   const [icon, status] = statusLabels[result.status]
   const cards = result.passages.map((p, index) => {
     const severity = crapSeverity(p.score)
-    let risk = 'Score indisponible'
+    let risk = 'Score unavailable'
     if (severity !== 'unknown') {
-      let value = p.score.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+      let value = p.score.toLocaleString('en-US', { maximumFractionDigits: 2 })
       // Preserve the meaning of the thresholds when rounding the displayed score.
       if (severity === 'attention' && value === '5') value = '&gt; 5'
       if (severity === 'attention' && value === '30') value = '&lt; 30'
-      risk = 'CRAP estimé ' + value + ' · ' + riskLabels[severity]
+      risk = 'Estimated CRAP ' + value + ' · ' + riskLabels[severity]
     }
     const actions = severity === 'attention' || severity === 'issue'
-      ? `<p><strong>Correction proposée</strong> ${escape(crapProposal(p))}</p>
+      ? `<p><strong>Suggested fix</strong> ${escape(crapProposal(p))}</p>
         <div class="crap-actions">
-          <button class="apply" data-action="simplify" data-index="${index}"${state.controller ? ' disabled' : ''}>Simplifier avec Codex</button>
-          <button class="apply" data-action="tests" data-index="${index}"${state.controller ? ' disabled' : ''}>Ajouter les tests avec Codex</button>
+          <button class="apply" data-action="simplify" data-index="${index}"${state.controller ? ' disabled' : ''}>Simplify with Codex</button>
+          <button class="apply" data-action="tests" data-index="${index}"${state.controller ? ' disabled' : ''}>Add tests with Codex</button>
         </div>` : ''
     return `<li class="finding"><button class="passage" data-index="${index}">
       <span>${escape(p.name)}</span> · L${p.start}–${p.end}</button>
-      <p><strong class="${severity}">${risk}</strong>Complexité cyclomatique estimée par Codex · ${p.cc}</p>
+      <p><strong class="${severity}">${risk}</strong>Cyclomatic complexity estimated by Codex · ${p.cc}</p>
       ${p.detail ? '<p>' + escape(p.detail) + '</p>' : ''}${actions}${chatButton(index)}</li>`
   }).join('')
   const canTest = doc?.uri?.scheme === 'file' && doc.uri.path.toLowerCase().endsWith('.dart')
   return `<details data-id="crap"${state.openCrap ? ' open' : ''}><summary><span class="icon ${result.status}" aria-label="${status}">${icon}</span>
-    CRAP · Risque de modification</summary>
+    CRAP · Change risk</summary>
     ${canTest ? '<button id="coverage"' + (state.controller ? ' disabled' : '') + '>' +
-      (doc.isDirty ? 'Enregistrer, tester et réanalyser' : 'Tester avec couverture et réanalyser') + '</button>' : ''}
+      (doc.isDirty ? 'Save, test and review again' : 'Run tests with coverage and review again') + '</button>' : ''}
     ${result.summary ? '<p class="summary">' + escape(result.summary) + '</p>' : ''}
     ${cards ? '<ul class="findings">' + cards + '</ul>' : chatButton()}</details>`
 }
@@ -74,8 +74,8 @@ function renderPanel(doc, state) {
   const body = state?.report
     ? Object.keys(principles).map(id => principleRow(id, state.report[id], doc, Boolean(state.controller))).join('') + crapRow(state.report.crap, doc, state)
     : (state?.message ? '<p role="status">' + escape(state.message) + '</p>' : '') +
-      (state?.controller ? '' : '<button id="analyze">Analyser le fichier actif</button>')
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
+      (state?.controller ? '' : '<button id="analyze">Review active file</button>')
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style nonce="${nonce}">

@@ -21,29 +21,29 @@ async function chooseTarget(vscode, doc, folder, coverageTest) {
       }
     }
   }
-  const action = await vscode.window.showQuickPick(['Compléter un fichier de test', 'Créer un fichier de test'], {
-    placeHolder: 'Où ajouter les tests de ' + path.basename(filename) + ' ?'
+  const action = await vscode.window.showQuickPick(['Add tests to an existing file', 'Create a test file'], {
+    placeHolder: 'Where should tests be added for ' + path.basename(filename) + ' ?'
   })
   let uri
-  if (action === 'Compléter un fichier de test') {
+  if (action === 'Add tests to an existing file') {
     const selected = await vscode.window.showOpenDialog({ defaultUri: folder.uri, canSelectMany: false,
-      canSelectFiles: true, canSelectFolders: false, openLabel: 'Compléter ce fichier de test' })
+      canSelectFiles: true, canSelectFolders: false, openLabel: 'Add tests to this file' })
     uri = selected?.[0]
   } else if (action) {
-    uri = await vscode.window.showSaveDialog({ defaultUri: folder.uri, saveLabel: 'Utiliser ce fichier de test' })
+    uri = await vscode.window.showSaveDialog({ defaultUri: folder.uri, saveLabel: 'Use this test file' })
   }
   if (uri) return { uri, root }
 }
 
 async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal) {
   const folder = vscode.workspace.getWorkspaceFolder(sourceDoc.uri)
-  if (!folder || sourceDoc.uri.scheme !== 'file') throw new Error('Ouvrez le dossier du fichier dans VS Code.')
+  if (!folder || sourceDoc.uri.scheme !== 'file') throw new Error('Open the folder containing the file in VS Code.')
   const target = await chooseTarget(vscode, sourceDoc, folder, coverageTest)
   if (!target || signal.aborted) return
   const { uri, root, packageName, testFramework } = target
   const targetFolder = vscode.workspace.getWorkspaceFolder(uri)
   if (uri.scheme !== 'file' || !targetFolder || uri.fsPath === sourceDoc.uri.fsPath) {
-    throw new Error('Choisissez un fichier de test distinct du fichier analysé dans l’espace de travail.')
+    throw new Error('Choose a different file in the workspace for the tests.')
   }
   // Resolve the closest existing ancestor as new mirrored test directories may not exist yet.
   let ancestor = uri.fsPath
@@ -56,12 +56,12 @@ async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal
   }
   const relative = path.relative(await fs.realpath(targetFolder.uri.fsPath), resolved)
   if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
-    throw new Error('La destination du fichier de test est hors de l’espace de travail.')
+    throw new Error('The test file destination is outside the workspace.')
   }
   let testDoc
   if (ancestor === uri.fsPath) {
     const [sourceStat, testStat] = await Promise.all([fs.stat(sourceDoc.uri.fsPath), fs.stat(uri.fsPath)])
-    if (sourceStat.ino === testStat.ino && sourceStat.dev === testStat.dev) throw new Error('Le fichier de test désigne le fichier analysé.')
+    if (sourceStat.ino === testStat.ino && sourceStat.dev === testStat.dev) throw new Error('The test file refers to the source file under review.')
     testDoc = await vscode.workspace.openTextDocument(uri)
   }
   const testContent = testDoc?.getText() ?? ''
@@ -77,7 +77,7 @@ async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal
     vscode.window.showInformationMessage(result.explanation)
     return
   }
-  if (testDoc && (testDoc.isClosed || testDoc.version !== version)) throw new Error('Le fichier de test a changé. Relancez la demande.')
+  if (testDoc && (testDoc.isClosed || testDoc.version !== version)) throw new Error('The test file changed. Request the tests again.')
   const edits = new vscode.WorkspaceEdit()
   if (!testDoc) edits.createFile(uri, { overwrite: false, ignoreIfExists: false })
   const eol = testDoc?.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n'
@@ -88,8 +88,8 @@ async function addTests(vscode, sourceDoc, passage, coverageTest, binary, signal
     const prefix = append && testContent && !/[\r\n]$/.test(testContent) ? eol : ''
     edits.insert(uri, position, prefix + lines.join(eol) + eol)
   }
-  if (!await vscode.workspace.applyEdit(edits)) throw new Error('VS Code n’a pas pu appliquer les ajouts au fichier de test.')
+  if (!await vscode.workspace.applyEdit(edits)) throw new Error('VS Code could not add the tests.')
   await vscode.window.showTextDocument(uri, { preview: false })
-  vscode.window.showInformationMessage('Tests ajoutés. Enregistrez-les puis lancez la couverture pour actualiser le score CRAP.')
+  vscode.window.showInformationMessage('Tests added. Save them and run coverage to update the CRAP score.')
 }
 module.exports = { addTests }
