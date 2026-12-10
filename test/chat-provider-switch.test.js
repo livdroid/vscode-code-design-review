@@ -2,17 +2,19 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const transport = require('../src/transport')
 
-test('a chat can switch providers mid-reply, keep its history and reopen in the same panel', async t => {
-  let receive, changed, lastView, finishClaude
-  let selected = 'claude'
-  const sent = []
-  const replies = new Map([['codex', 'Codex response'], ['copilot', 'Copilot response']])
-  t.mock.method(transport, 'request', async (provider, schema, prompt) => {
-    sent.push({ id: provider.id, prompt })
-    if (provider.id === 'claude') return new Promise(resolve => {
-      finishClaude = () => resolve('{"answer":"Claude response"}')
+test('all six provider switches preserve the full conversation in the same finding chat', async t => {
+  const names = { claude: 'Claude Code', copilot: 'GitHub Copilot', codex: 'Codex' }
+  // Each ordered pair occurs once, including switches back to a previously used provider.
+  const route = ['claude', 'copilot', 'codex', 'claude', 'codex', 'copilot', 'claude']
+  let selected = route[0], nextChoice
+  let receive, changed, lastView, finishReply
+  const requests = []
+  t.mock.method(transport, 'request', (provider, schema, prompt) => {
+    const payload = JSON.parse(prompt.slice(prompt.lastIndexOf('\n') + 1))
+    requests.push({ provider: provider.id, payload })
+    return new Promise(resolve => {
+      finishReply = answer => resolve(JSON.stringify({ answer }))
     })
-    return JSON.stringify({ answer: replies.get(provider.id) })
   })
   const { createChats } = require('../src/chat')
   const disposable = { dispose() {} }
@@ -29,7 +31,7 @@ test('a chat can switch providers mid-reply, keep its history and reopen in the 
     ViewColumn: { Beside: 2 },
     commands: { executeCommand(id) {
       assert.equal(id, 'review.selectProvider')
-      selected = 'copilot'
+      selected = nextChoice
       changed({ affectsConfiguration: () => true })
     } },
     workspace: {
@@ -40,22 +42,25 @@ test('a chat can switch providers mid-reply, keep its history and reopen in the 
   }
   const open = createChats(vscode, { subscriptions: [] }, 'review')
   const finding = { reason: 'Example finding' }
-  open('key', 'Title', 'Description', finding)
-  const pending = receive({ action: 'ask', text: 'First question' })
-  await receive({ action: 'selectProvider' })
-  assert.equal(lastView.providerName, 'GitHub Copilot')
-  assert.match(lastView.status, /Claude Code is replying/)
-  finishClaude()
-  await pending
-  open('key', 'Title', 'Description', finding)
-  assert.deepEqual([created, revealed], [1, 1])
-  await receive({ action: 'ask', text: 'Second question' })
-  selected = 'codex'
-  await receive({ action: 'ask', text: 'Third question' })
-  assert.deepEqual(sent.map(s => s.id), ['claude', 'copilot', 'codex'])
-  assert.match(sent[1].prompt, /Example finding/)
-  assert.match(sent[1].prompt, /Claude response/)
-  assert.match(sent[2].prompt, /Copilot response/)
-  assert.deepEqual(lastView.messages.filter(m => m.role === 'assistant').map(m => m.providerName),
-    ['Claude Code', 'GitHub Copilot', 'Codex'])
+  const history = []
+  for (const [i, provider] of route.entries()) {
+    open('key', 'Title', 'Description', finding)
+    assert.deepEqual([created, revealed], [1, i])
+    const question = 'Question ' + (i + 1)
+    history.push({ role: 'user', text: question })
+    const pending = receive({ action: 'ask', text: question })
+    assert.deepEqual(requests[i], { provider, payload: { finding, conversation: history } })
+    if (i + 1 < route.length) {
+      nextChoice = route[i + 1]
+      await receive({ action: 'selectProvider' })
+      assert.equal(lastView.providerName, names[nextChoice])
+      assert.equal(lastView.status, names[provider] + ' is replying…')
+    }
+    const answer = names[provider] + ' response ' + (i + 1)
+    finishReply(answer)
+    await pending
+    history.push({ role: 'assistant', text: answer, providerName: names[provider] })
+    assert.deepEqual(lastView.messages, history)
+  }
+  assert.equal(requests.length, route.length)
 })
