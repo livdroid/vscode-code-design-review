@@ -99,11 +99,12 @@
           "type": "string",
           "enum": [
             "codex",
-            "claude"
+            "claude",
+            "copilot"
           ],
           "default": "codex",
           "scope": "machine",
-          "description": "CLI used for reviews, fixes and new chats."
+          "description": "AI provider used for reviews and follow-up actions. GitHub Copilot uses the signed-in VS Code profile (VS Code 1.90+)."
         },
         "solidCodex.claudeExecutable": {
           "type": "string",

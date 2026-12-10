@@ -53,6 +53,9 @@ function execute(provider, args, cwd, input, signal) {
 }
 
 async function request(provider, responseSchema, prompt, signal) {
+  if (provider.id === 'copilot') {
+    return require('./copilot').requestCopilot(provider, responseSchema, prompt, signal)
+  }
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'design-review-'))
   try {
     if (provider.id === 'claude') {

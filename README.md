@@ -4,17 +4,21 @@
 
 # Code Design Review
 
-Review the active file in VS Code with Codex or Claude Code. The extension checks 14 areas of software design, including SOLID, duplication, error handling, resource lifecycle and testability. With LCOV coverage, it also estimates each function’s CRAP change-risk score.
+Review the active file in VS Code with Codex, Claude Code or GitHub Copilot. The extension checks 14 areas of software design, including SOLID, duplication, error handling, resource lifecycle and testability. With LCOV coverage, it also estimates each function’s CRAP change-risk score.
 
 **[Download the latest VSIX](https://github.com/livdroid/vscode-code-design-review/releases/latest/download/solid-codex.vsix)**
 
 ## Quick start
 
-1. Install VS Code 1.85+ and sign in to Codex CLI or Claude Code on the machine hosting your workspace.
+1. For GitHub Copilot, use VS Code 1.90+ with Copilot enabled and sign in to GitHub. For Codex or Claude Code, use VS Code 1.85+ and sign in to the corresponding CLI on the machine hosting the workspace.
 2. Download the VSIX above. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.
-3. Open a source file in a trusted workspace. In the **Code Design Review** view, choose **Select review provider**, then **Review active file**. The selected CLI receives the file contents, including unsaved edits.
+3. Open a source file in a trusted workspace. In the **Code Design Review** view, choose **Select review provider**, then **Review active file**. The selected provider receives the file contents, including unsaved edits.
 
 Expand a finding to jump to the code, ask a follow-up question or apply a suggested fix. If a fix needs changes in other files, you can review the file list before approving it. For Flutter, **Run tests with coverage and review again** updates the risk scores. Reports stay in memory until you quit VS Code.
+
+GitHub Copilot uses the first Copilot model available to this extension in VS Code. Allow model access when prompted. The report displays the model ID used.
+
+Choose **Switch provider** inside an open chat or **Select review provider** in the review view. The next request uses the new provider. In a chat, it receives the finding and conversation so far. A reply already in progress finishes with its original provider unless you choose **Cancel reply**.
 
 ## Example review
 

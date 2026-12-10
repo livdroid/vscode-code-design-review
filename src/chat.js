@@ -1,6 +1,6 @@
 const { configuredProvider } = require('./provider')
 const { randomBytes } = require('node:crypto')
-const { request } = require('./codex')
+const { request } = require('./transport')
 
 const answerSchema = { type: 'object', additionalProperties: false, required: ['answer'],
   properties: { answer: { type: 'string' } } }
@@ -23,6 +23,7 @@ function chatHtml() {
   button{font:inherit;padding:.4rem .8rem;color:var(--vscode-button-foreground);background:var(--vscode-button-background);border:0;cursor:pointer}
   :focus-visible{outline:2px solid var(--vscode-focusBorder)}button:disabled{opacity:.55}
   </style></head><body><h1 id="title"></h1><p id="context"></p>
+  <button id="provider" type="button">Switch provider</button>
   <section id="messages" role="log" aria-label="Conversation"></section><p id="status" role="status"></p>
   <form><label for="question">Your question</label><textarea id="question" rows="3" autofocus></textarea>
   <button id="send" disabled>Send</button> <button id="cancel" type="button" hidden>Cancel reply</button></form>
@@ -36,13 +37,15 @@ function chatHtml() {
     api.postMessage({action:'ask',text:input.value.trim()});input.value='';busy=true;enable();
   });
   input.addEventListener('keydown',e=>{if(e.key==='Enter' && !e.shiftKey && !e.isComposing){e.preventDefault();document.querySelector('form').requestSubmit()}});
+  el('provider').onclick=()=>api.postMessage({action:'selectProvider'});
   el('cancel').onclick=()=>api.postMessage({action:'cancel'});
   window.addEventListener('message',({data})=>{
     el('title').textContent=data.title;el('context').textContent=data.description;
+    el('provider').textContent='Switch provider · '+data.providerName;
     const log=el('messages');log.replaceChildren();
     for(const entry of data.messages){
       const a=document.createElement('article'),label=document.createElement('strong'),p=document.createElement('p');
-      label.textContent=entry.role==='user'?'You':data.providerName;p.textContent=entry.text;a.append(label,p);log.append(a);
+      label.textContent=entry.role==='user'?'You':entry.providerName;p.textContent=entry.text;a.append(label,p);log.append(a);
     }
     busy=data.busy;el('status').textContent=data.status;
     if(data.retry && !input.value)input.value=data.retry;
@@ -56,8 +59,7 @@ function createChats(vscode, context, configuration) {
   const panels = new Map()
   context.subscriptions.push({ dispose() { for (const panel of panels.values()) panel.dispose() } })
   return function openChat(key, title, description, finding, uri) {
-    const provider = configuredProvider(vscode.workspace.getConfiguration(configuration, uri))
-    key += '/' + provider.id
+    const selectedProvider = () => configuredProvider(vscode.workspace.getConfiguration(configuration, uri))
     const existing = panels.get(key)
     if (existing) { existing.reveal(); return }
     const panel = vscode.window.createWebviewPanel(configuration + '.chat', title, vscode.ViewColumn.Beside,
@@ -68,12 +70,17 @@ function createChats(vscode, context, configuration) {
     let disposed = false
     let status = ''
     const update = retry => {
-      if (!disposed) return panel.webview.postMessage({ title, description, messages, status, providerName: provider.name, busy: Boolean(controller), retry })
+      if (!disposed) return panel.webview.postMessage({ title, description, messages, status, providerName: selectedProvider().name, busy: Boolean(controller), retry })
     }
+    const changes = vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration(configuration + '.provider', uri)) update()
+    })
     const listener = panel.webview.onDidReceiveMessage(async message => {
       if (message?.action === 'ready') return update()
+      if (message?.action === 'selectProvider') return vscode.commands.executeCommand(configuration + '.selectProvider')
       if (message?.action === 'cancel') { controller?.abort(); return }
       if (message?.action !== 'ask' || controller || typeof message.text !== 'string' || !message.text.trim()) return
+      const provider = selectedProvider()
       const question = message.text.trim()
       controller = new AbortController()
       const signal = controller.signal
@@ -89,7 +96,7 @@ function createChats(vscode, context, configuration) {
         const result = JSON.parse(await request(provider, answerSchema, prompt, signal))
         signal.throwIfAborted()
         if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new Error('Empty response.')
-        messages.push({ role: 'assistant', text: result.answer.trim() })
+        messages.push({ role: 'assistant', text: result.answer.trim(), providerName: provider.name })
         status = ''
       } catch (error) {
         messages.pop()
@@ -100,7 +107,7 @@ function createChats(vscode, context, configuration) {
         update(retry)
       }
     })
-    panel.onDidDispose(() => { disposed = true; controller?.abort(); listener.dispose(); panels.delete(key) })
+    panel.onDidDispose(() => { disposed = true; controller?.abort(); listener.dispose(); changes.dispose(); panels.delete(key) })
     panel.webview.html = chatHtml()
   }
 }
