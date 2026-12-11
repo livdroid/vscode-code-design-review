@@ -6,7 +6,7 @@ const { testSchema, testsPrompt, parseTestAdditions } = require('./test-addition
 const { correctionSchema, correctionPrompt, parseCorrection } = require('./correction')
 
 async function analyze(provider, language, source, lineCount, signal, coverage) {
-  const report = parseReport(await request(provider, schema, promptFor(language, source), signal), lineCount, coverage)
+  const report = parseReport(await request(provider, schema, promptFor(language, source, provider.id), signal), lineCount, coverage)
   report.engine = providerSummary(provider)
   return report
 }

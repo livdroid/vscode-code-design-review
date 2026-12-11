@@ -18,9 +18,25 @@ Expand a finding to jump to the code, ask a follow-up question or apply a sugges
 
 Use **Select review model** in the review view toolbar to choose a model for the current provider. Codex and Claude also accept an exact model ID. Copilot lists models available to your VS Code account. Each provider remembers its selection for reviews, fixes and chat. Choose **Provider default** to reset a CLI or Copilot selection.
 
-For local inference, start Ollama, run `ollama pull qwen2.5-coder:7b`, then choose **Select review provider → Local LLM (Ollama)**. Requests go to Ollama on the extension host at `127.0.0.1:11434`. Use a local VS Code window to run inference on your Mac. The report displays the model used when the provider reports it.
+For local inference, start Ollama with a model installed and choose **Select review provider → Local LLM (Ollama)**. Use **Select review model** to pick an installed model. Requests go to Ollama on the extension host at `127.0.0.1:11434`. Use a local VS Code window to run inference on your Mac. The report displays the model used when the provider reports it.
 
 Choose **Switch provider** inside an open chat or **Select review provider** in the review view. The next request uses the new provider. In a chat, it receives the finding and conversation so far. A reply already in progress finishes with its original provider unless you choose **Cancel reply**.
+
+## Model benchmark
+
+**Recommended for Codex single-file reviews: `gpt-6.1-terra` with `medium` reasoning effort.** It found all nine known defects in all six runs across two benchmark rounds. In the latest round, Terra and Astra both found every defect and earned full marks for their suggested fixes. Terra returned a report in a median of 48 seconds, compared with 97 seconds for Astra.
+
+The benchmark used one 76-line JavaScript checkout controller with nine reproducible defects, including stale customer data after overlapping requests and an order confirmed before stock was reserved. The table shows the latest three runs per model on December 11, 2026.
+
+| Provider and model | Effort | Reports accepted | Defects found per run (out of 9) | Median response time |
+|---|---|---:|---|---:|
+| Codex · GPT-6.1 Terra | medium | 3/3 | 9, 9, 9 | 47.8 s |
+| Codex · GPT-6 Astra | high | 3/3 | 9, 9, 9 | 97.1 s |
+| Codex · GPT-6 Luna | low | 3/3 | 8, 6, 7 | 34.7 s |
+| GitHub Copilot · GPT-4o mini | No effort setting exposed | 3/3 | 3, 3, 2 | 12.0 s |
+| Ollama · Qwen2.5-Coder 7B | Model default | 3/3 | 0, 0, 0 | 95.7 s |
+
+An accepted report passes the extension’s format checks. Qwen returned three valid reports with every review area marked unknown. Each detection counts a distinct known defect once per run. Suggested fixes were graded by inspection, and timing covers the full request. These results describe repeated reviews of the same JavaScript file. Performance on other files and languages remains unmeasured.
 
 ## Example review
 

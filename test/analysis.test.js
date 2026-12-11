@@ -60,3 +60,17 @@ test('restores older session reviews without claiming the new axes were assessed
     assert.match(restored[id].summary, /review again/)
   }
 })
+
+test('guided reviews describe the exact output keys, status rules and citation bounds', () => {
+  const source = 'one\r\n\r\nthree'
+  for (const id of ['local', 'copilot']) {
+    const prompt = promptFor('text', source, id)
+    assert.ok(prompt.includes([...Object.keys(principles), 'functions'].join(', ')))
+    assert.ok(prompt.includes('1 | one\n2 | \n3 | three'))
+    assert.match(prompt, /between 1 and 3\b/)
+    assert.match(prompt, /TWO SEPARATE non-overlapping ranges/)
+    assert.match(prompt, /decisions occurs only inside individual functions/)
+  }
+  assert.equal(promptFor('text', source, 'codex'), promptFor('text', source))
+  assert.equal(promptFor('text', source, 'claude'), promptFor('text', source))
+})
