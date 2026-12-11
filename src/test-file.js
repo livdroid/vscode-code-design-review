@@ -89,7 +89,12 @@ async function addTests(vscode, sourceDoc, passage, coverageTest, provider, sign
     edits.insert(uri, position, prefix + lines.join(eol) + eol)
   }
   if (!await vscode.workspace.applyEdit(edits)) throw new Error('VS Code could not add the tests.')
-  await vscode.window.showTextDocument(uri, { preview: false })
+  try {
+    await vscode.window.showTextDocument(uri, { preview: false, preserveFocus: true, viewColumn: vscode.ViewColumn.Beside })
+  } catch (error) {
+    vscode.window.showWarningMessage('Tests added, but the test editor could not open. ' + error.message)
+  }
   vscode.window.showInformationMessage('Tests added. Save them and run coverage to update the CRAP score.')
+  return true
 }
 module.exports = { addTests }

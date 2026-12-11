@@ -68,3 +68,13 @@ test('canceling a streamed Copilot request cancels its VS Code token and discard
   await assert.rejects(copilot.requestCopilot(provider, schema, 'Review', ctl.signal, api), { name: 'AbortError' })
   assert.equal(provider.models.size, 0)
 })
+
+test('a pinned model is selected by ID and an unavailable ID is reported', async () => {
+  const provider = { ...configuredProvider(config), model: 'pinned' }
+  const api = fakeApi([{ id: 'default' }, { id: 'pinned', sendRequest: async () => ({ text: ['{"answer":"ok"}'] }) }])
+  const send = () => copilot.requestCopilot(provider, schema, 'Question', new AbortController().signal, api)
+  assert.equal(JSON.parse(await send()).answer, 'ok')
+  assert.deepEqual([...provider.models], ['pinned'])
+  provider.model = 'removed'
+  await assert.rejects(send, /Selected Copilot model is unavailable/)
+})

@@ -70,6 +70,12 @@
         "title": "Select review provider",
         "category": "Code Design Review",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "solidCodex.selectModel",
+        "title": "Select review model",
+        "category": "Code Design Review",
+        "icon": "$(symbol-parameter)"
       }
     ],
     "menus": {
@@ -83,6 +89,11 @@
           "command": "solidCodex.selectProvider",
           "when": "view == solidCodex.results",
           "group": "navigation@20"
+        },
+        {
+          "command": "solidCodex.selectModel",
+          "when": "view == solidCodex.results",
+          "group": "navigation@21"
         }
       ]
     },
@@ -100,7 +111,8 @@
           "enum": [
             "codex",
             "claude",
-            "copilot"
+            "copilot",
+            "local"
           ],
           "default": "codex",
           "scope": "machine",
@@ -111,6 +123,30 @@
           "default": "claude",
           "scope": "machine",
           "description": "Command name or absolute path to the Claude Code executable."
+        },
+        "solidCodex.codexModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Model selected for Codex. Leave empty to use the provider default."
+        },
+        "solidCodex.claudeModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Model selected for Claude Code. Leave empty to use the provider default."
+        },
+        "solidCodex.copilotModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Model selected for GitHub Copilot. Leave empty to use the provider default."
+        },
+        "solidCodex.localModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "qwen2.5-coder:7b",
+          "description": "Ollama model installed on this machine."
         }
       }
     }

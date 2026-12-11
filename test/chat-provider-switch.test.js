@@ -2,10 +2,10 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const transport = require('../src/transport')
 
-test('all six provider switches preserve the full conversation in the same finding chat', async t => {
-  const names = { claude: 'Claude Code', copilot: 'GitHub Copilot', codex: 'Codex' }
+test('all twelve provider switches preserve the full conversation in the same finding chat', async t => {
+  const names = { claude: 'Claude Code', copilot: 'GitHub Copilot', local: 'Local LLM', codex: 'Codex' }
   // Each ordered pair occurs once, including switches back to a previously used provider.
-  const route = ['claude', 'copilot', 'codex', 'claude', 'codex', 'copilot', 'claude']
+  const route = ['claude', 'copilot', 'codex', 'claude', 'local', 'codex', 'copilot', 'local', 'claude', 'codex', 'local', 'copilot', 'claude']
   let selected = route[0], nextChoice
   let receive, changed, lastView, finishReply
   const requests = []

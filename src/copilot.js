@@ -7,9 +7,11 @@ async function requestCopilot(provider, schema, prompt, signal, vscode = require
   const abort = () => cancel.cancel()
   signal.addEventListener('abort', abort, { once: true })
   try {
-    const [model] = await vscode.lm.selectChatModels({ vendor: 'copilot' })
+    const models = await vscode.lm.selectChatModels({ vendor: 'copilot' })
     signal.throwIfAborted()
+    const model = provider.model ? models.find(m => m.id === provider.model) : models[0]
     if (!model) {
+      if (provider.model) throw new Error('Selected Copilot model is unavailable: ' + provider.model + '. Select another review model.')
       throw new Error('No GitHub Copilot model is available. Enable Copilot and sign in to GitHub in this VS Code profile.')
     }
     const format = 'Respond with one JSON object matching this JSON Schema, without Markdown or commentary.'

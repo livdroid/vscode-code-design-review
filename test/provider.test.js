@@ -5,12 +5,13 @@ const { PassThrough } = require('node:stream')
 const { configuredProvider, providerSummary } = require('../src/provider')
 
 test('Claude receives the schema and prompt and reports the models used', async t => {
-  const config = { get: (key, fallback) => key === 'provider' ? 'claude' : fallback }
+  const config = { get: (key, fallback) => ({ provider: 'claude', claudeModel: 'exact-claude-id' })[key] ?? fallback }
   const provider = configuredProvider(config)
   const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] }
   const output = { subtype: 'success', structured_output: { answer: 'Ready' }, modelUsage: { 'example-model-id': {} } }
   t.mock.method(require('node:child_process'), 'spawn', (file, args) => {
     assert.equal(file, 'claude')
+    assert.equal(args[args.indexOf('--model') + 1], 'exact-claude-id')
     assert.deepEqual(JSON.parse(args[args.indexOf('--json-schema') + 1]), schema)
     assert.equal(args[args.indexOf('--tools') + 1], '')
     assert.ok(args.includes('--no-session-persistence'))

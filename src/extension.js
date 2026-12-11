@@ -1,3 +1,4 @@
+const { prepareReviewEdit } = require('./review-edit')
 const { configuredProvider, registerProviderPicker } = require('./provider')
 const vscode = require('vscode')
 const { createChats } = require('./chat')
@@ -46,6 +47,7 @@ function activate(context) {
       lastRender = undefined
       view.webview.options = { enableScripts: true, localResourceRoots: [] }
       const listener = view.webview.onDidReceiveMessage(message => {
+        if (message?.action === 'selectModel') return commands.executeCommand('solidCodex.selectModel')
         if (message?.action === 'coverage') return testAndAnalyze(message.token)
         if (message?.action === 'chat') return actOnPassage(message)
         if (message?.action === 'analyze') return run()
@@ -216,12 +218,14 @@ function activate(context) {
     if (action !== 'reveal') {
       if (index === null || state.controller) return
       const passage = passages[index]
+      if (passage.stale || passage.fixed || (action === 'tests' && passage.testsAdded)) return
       if (id === 'crap') {
         if (!['simplify', 'tests'].includes(action) || !['attention', 'issue'].includes(crapSeverity(passage.score))) return
       } else if (action !== 'apply') return
       return applyCorrection(editor, state, id, passage, action)
     }
-    const selected = index === null ? passages : [passages[index]]
+    const selected = (index === null ? passages : [passages[index]]).filter(p => !p.stale)
+    if (!selected.length) return
     const ranges = selected.map(({ start, end }) =>
       new vscode.Range(editor.document.lineAt(start - 1).range.start, editor.document.lineAt(end - 1).range.end))
     editor.setDecorations(highlight, ranges)
@@ -232,6 +236,24 @@ function activate(context) {
   async function applyCorrection(editor, state, id, passage, action) {
     const doc = editor.document
     const source = doc.getText()
+    let recorded = false
+    async function recordFix() {
+      if (states.get(doc) !== state || doc.isClosed) return
+      if (state.expectedEdit && doc.getText() !== state.expectedEdit.text) {
+        invalidate(doc, false)
+        return
+      }
+      state.expectedEdit?.update(state.report, doc, passage)
+      state.version = doc.version
+      if (action === 'tests') passage.testsAdded = true
+      else passage.fixed = true
+      recorded = true
+      clearHighlights(doc)
+      const entry = { language: doc.languageId, digest: fingerprint(doc.getText()), report: state.report }
+      sessionReports.set(doc.uri.toString(), entry)
+      await cache('set', doc.uri.toString(), entry).catch(cacheWarning)
+    }
+
     const selected = configuredProvider(workspace.getConfiguration('solidCodex'))
     const controller = new AbortController()
     state.controller = controller
@@ -239,7 +261,8 @@ function activate(context) {
     const title = (action === 'tests' ? 'Tests ' : 'Correction ') + principle + ' · ' + path.posix.basename(doc.uri.path) + ' · L' + passage.start
     try {
       if (action === 'tests') {
-        await withProvider(title, controller, provider => addTests(vscode, doc, passage, state.report.crap.test, provider, controller.signal), selected)
+        const added = await withProvider(title, controller, provider => addTests(vscode, doc, passage, state.report.crap.test, provider, controller.signal), selected)
+        if (added) await recordFix()
         return
       }
       const change = action === 'simplify' ? {
@@ -252,8 +275,11 @@ function activate(context) {
         correct(provider, doc.languageId, source, principle, change, controller.signal), selected)
       if (controller.signal.aborted || states.get(doc) !== state || doc.version !== state.version || doc.isClosed) return
       if (result.status === 'broader') {
-        await withProvider('Preparing refactoring · ' + principle, controller, provider =>
-          refactorWorkspace(vscode, provider, doc, { principle, passage: change, explanation: result.explanation }, controller.signal), selected)
+        const applied = await withProvider('Preparing refactoring · ' + principle, controller, provider =>
+          refactorWorkspace(vscode, provider, doc, { principle, passage: change, explanation: result.explanation }, controller.signal, edits => {
+            state.expectedEdit = prepareReviewEdit(source, edits)
+          }), selected)
+        if (applied) await recordFix()
         return
       }
       if (result.status === 'unavailable') {
@@ -275,15 +301,21 @@ function activate(context) {
         window.showInformationMessage('The review provider returned the same code for this passage.')
         return
       }
+      state.expectedEdit = prepareReviewEdit(source, [{ start: doc.offsetAt(start), end: doc.offsetAt(end), after: replacement }])
       const applied = await editor.edit(builder => builder.replace(range, replacement))
-      if (applied) window.showInformationMessage('Fix applied. Run the review again to update the results.')
+      if (applied) await recordFix()
       else window.showWarningMessage('VS Code did not apply the fix. Run the review again.')
     } catch (error) {
       if (!controller.signal.aborted) window.showErrorMessage('Fix failed. ' + error.message)
     } finally {
       if (states.get(doc) === state) {
         state.controller = undefined
-        if (doc === activeDocument()) view?.webview.postMessage({ action: 'fixFinished', token: state.token })
+        delete state.expectedEdit
+        if (recorded) {
+          lastRender = undefined
+          if (doc === activeDocument()) refresh()
+        } else if (doc.version !== state.version) invalidate(doc, false)
+        else if (doc === activeDocument()) view?.webview.postMessage({ action: 'fixFinished', token: state.token })
       }
     }
   }
@@ -295,7 +327,13 @@ function activate(context) {
     commands.registerCommand('solidCodex.analyze', () => run()),
     window.onDidChangeActiveTextEditor(refresh),
     workspace.onDidChangeTextDocument(event => {
-      if (event.contentChanges.length) invalidate(event.document, false)
+      if (!event.contentChanges.length) return
+      const pending = states.get(event.document)?.expectedEdit
+      if (pending && !pending.seen && event.document.getText() === pending.text) {
+        pending.seen = true
+        return
+      }
+      invalidate(event.document, false)
     }),
     workspace.onDidCloseTextDocument(doc => invalidate(doc, true)),
     { dispose() { for (const state of states.values()) state.controller?.abort() } }

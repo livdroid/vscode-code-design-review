@@ -53,6 +53,7 @@ function execute(provider, args, cwd, input, signal) {
 }
 
 async function request(provider, responseSchema, prompt, signal) {
+  if (provider.id === 'local') return require('./ollama').requestOllama(provider, responseSchema, prompt, signal)
   if (provider.id === 'copilot') {
     return require('./copilot').requestCopilot(provider, responseSchema, prompt, signal)
   }
@@ -62,6 +63,7 @@ async function request(provider, responseSchema, prompt, signal) {
       const args = ['--print', '--output-format', 'json', '--json-schema', JSON.stringify(responseSchema),
         '--no-session-persistence', '--tools', '', '--strict-mcp-config', '--permission-mode', 'dontAsk',
         '--setting-sources', '', '--settings', '{"disableAllHooks":true}']
+      if (provider.model) args.push('--model', provider.model)
       return await execute(provider, args, dir, prompt, signal)
     }
     const schemaFile = path.join(dir, 'schema.json')
@@ -70,7 +72,7 @@ async function request(provider, responseSchema, prompt, signal) {
     const args = ['-a', 'never', 'exec', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
       '--ignore-user-config', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
       '--disable', 'hooks', '-c', 'web_search="disabled"', '--color', 'never',
-      '--output-schema', schemaFile, '--output-last-message', resultFile, '-']
+      ...(provider.model ? ['--model', provider.model] : []), '--output-schema', schemaFile, '--output-last-message', resultFile, '-']
     await execute(provider, args, dir, prompt, signal)
     return await fs.readFile(resultFile, 'utf8')
   } finally {

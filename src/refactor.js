@@ -41,7 +41,7 @@ function prepareEdits(plan, snapshots) {
   })
 }
 
-async function confirmEdits(vscode, plan, snapshots, signal) {
+async function confirmEdits(vscode, plan, snapshots, signal, beforeApply) {
   const files = prepareEdits(plan, snapshots)
   if (!files.length) {
     vscode.window.showInformationMessage(plan.explanation)
@@ -67,12 +67,13 @@ async function confirmEdits(vscode, plan, snapshots, signal) {
       edit.replace(doc.uri, new vscode.Range(doc.positionAt(start), doc.positionAt(end)), after)
     }
   }
+  beforeApply?.(files)
   if (!await vscode.workspace.applyEdit(edit)) throw new Error('VS Code declined the refactoring. Request the fix again.')
   vscode.window.showInformationMessage('Refactoring applied. Run the review again to update the results.')
   return true
 }
 
-async function refactorWorkspace(vscode, provider, doc, task, signal) {
+async function refactorWorkspace(vscode, provider, doc, task, signal, trackSourceEdit) {
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri)
   if (!folder || doc.uri.scheme !== 'file' || folder.uri.scheme !== 'file') {
     throw new Error('Open the project folder in VS Code to prepare this refactoring. ' + task.explanation)
@@ -122,7 +123,10 @@ async function refactorWorkspace(vscode, provider, doc, task, signal) {
   ].join('\n')
   const plan = JSON.parse(await request(provider, planSchema, prompt, signal))
   signal.throwIfAborted()
-  return confirmEdits(vscode, plan, snapshots, signal)
+  return confirmEdits(vscode, plan, snapshots, signal, files => {
+    const sourceEdit = files.find(file => file.snapshot.doc === doc)
+    if (sourceEdit) trackSourceEdit?.(sourceEdit.edits)
+  })
 }
 
 module.exports = { refactorWorkspace, prepareEdits, confirmEdits }

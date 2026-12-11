@@ -14,9 +14,11 @@ Review the active file in VS Code with Codex, Claude Code or GitHub Copilot. The
 2. Download the VSIX above. In VS Code, run **Extensions: Install from VSIX…** and select the downloaded file.
 3. Open a source file in a trusted workspace. In the **Code Design Review** view, choose **Select review provider**, then **Review active file**. The selected provider receives the file contents, including unsaved edits.
 
-Expand a finding to jump to the code, ask a follow-up question or apply a suggested fix. If a fix needs changes in other files, you can review the file list before approving it. For Flutter, **Run tests with coverage and review again** updates the risk scores. Reports stay in memory until you quit VS Code.
+Expand a finding to jump to the code, ask a follow-up question or apply a suggested fix. If a fix needs changes in other files, you can review the file list before approving it. For Flutter, **Run tests with coverage and review again** updates the risk scores. A successful edit marks its card **✓ Fix applied** and keeps the review open. Run a fresh review to reassess the code. Reports stay in memory until you quit VS Code.
 
-GitHub Copilot uses the first Copilot model available to this extension in VS Code. Allow model access when prompted. The report displays the model ID used.
+Use **Select review model** in the review view toolbar to choose a model for the current provider. Codex and Claude also accept an exact model ID. Copilot lists models available to your VS Code account. Each provider remembers its selection for reviews, fixes and chat. Choose **Provider default** to reset a CLI or Copilot selection.
+
+For local inference, start Ollama, run `ollama pull qwen2.5-coder:7b`, then choose **Select review provider → Local LLM (Ollama)**. Requests go to Ollama on the extension host at `127.0.0.1:11434`. Use a local VS Code window to run inference on your Mac. The report displays the model used when the provider reports it.
 
 Choose **Switch provider** inside an open chat or **Select review provider** in the review view. The next request uses the new provider. In a chat, it receives the finding and conversation so far. A reply already in progress finishes with its original provider unless you choose **Cancel reply**.
 
